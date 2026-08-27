@@ -1,13 +1,15 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import type { City, State } from "./types.ts";
+import type { City } from "../types/City.ts";
+import type { State } from "../types/State.ts";
+import { DEFAULT_UNIT } from "../utils/constants.ts";
 
 const DIR = join(homedir(), ".weather-cli");
 const FILE = join(DIR, "state.json");
 
 function defaultState(): State {
-  return { defaultCity: null, cities: [], unit: "celsius" };
+  return { defaultCity: null, cities: [], unit: DEFAULT_UNIT };
 }
 
 function isCity(value: unknown): value is City {
@@ -43,4 +45,24 @@ export async function loadState(): Promise<State> {
 export async function saveState(state: State): Promise<void> {
   await mkdir(DIR, { recursive: true });
   await writeFile(FILE, JSON.stringify(state, null, 2), "utf8");
+}
+
+export function addCityToState(state: State, city: City): State {
+  return {
+    ...state,
+    cities: [...state.cities, city],
+    defaultCity: state.defaultCity ?? city,
+  };
+}
+
+export function removeCityFromState(state: State, name: string): State {
+  return {
+    ...state,
+    cities: state.cities.filter((city) => city.name !== name),
+    defaultCity: state.defaultCity?.name === name ? null : state.defaultCity,
+  };
+}
+
+export function setDefaultInState(state: State, city: City): State {
+  return { ...state, defaultCity: city };
 }

@@ -2,7 +2,16 @@
 
 ## Overview
 
-Single-package Bun + TypeScript app: a weather CLI (city lookup, default city, saved cities) that talks to the free OpenMeteo APIs and compiles to a binary. Entrypoint and modules live under `src/`; the menu/UX described in `README.MD` is implemented there.
+Single-package Bun + TypeScript app: a weather CLI (city lookup, default city, saved cities) that talks to the free OpenMeteo APIs and compiles to a binary. The entrypoint is `src/index.ts`; modules live under `src/` organized by layer:
+
+- `src/actions/` — user actions (getWeather, addCity, removeCity, setDefaultCity, toggleUnit, listCities)
+- `src/api/` — OpenMeteo integration (geocoding + weather)
+- `src/presentation/` — console/CLI interaction (menu, input, output)
+- `src/storage/` — persistence of cities and settings
+- `src/types/` — shared TypeScript types
+- `src/utils/` — helpers, constants and colors
+
+New features are added as an action under `src/actions/` and registered in `MENU_OPTIONS` (`src/presentation/menu.ts`). The menu/UX described in `README.MD` is implemented across these modules.
 
 ## Commands
 
