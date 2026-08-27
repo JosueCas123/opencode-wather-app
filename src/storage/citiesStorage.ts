@@ -5,8 +5,11 @@ import type { City } from "../types/City.ts";
 import type { State } from "../types/State.ts";
 import { DEFAULT_UNIT } from "../utils/constants.ts";
 
-const DIR = join(homedir(), ".weather-cli");
-const FILE = join(DIR, "state.json");
+const DEFAULT_DIR = join(homedir(), ".weather-cli");
+
+export function stateFile(dir: string = DEFAULT_DIR): string {
+  return join(dir, "state.json");
+}
 
 function defaultState(): State {
   return { defaultCity: null, cities: [], unit: DEFAULT_UNIT };
@@ -32,9 +35,9 @@ function isState(value: unknown): value is State {
   return true;
 }
 
-export async function loadState(): Promise<State> {
+export async function loadState(dir: string = DEFAULT_DIR): Promise<State> {
   try {
-    const raw = await readFile(FILE, "utf8");
+    const raw = await readFile(stateFile(dir), "utf8");
     const parsed: unknown = JSON.parse(raw);
     return isState(parsed) ? parsed : defaultState();
   } catch {
@@ -42,9 +45,9 @@ export async function loadState(): Promise<State> {
   }
 }
 
-export async function saveState(state: State): Promise<void> {
-  await mkdir(DIR, { recursive: true });
-  await writeFile(FILE, JSON.stringify(state, null, 2), "utf8");
+export async function saveState(state: State, dir: string = DEFAULT_DIR): Promise<void> {
+  await mkdir(dir, { recursive: true });
+  await writeFile(stateFile(dir), JSON.stringify(state, null, 2), "utf8");
 }
 
 export function addCityToState(state: State, city: City): State {
