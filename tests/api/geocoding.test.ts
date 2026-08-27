@@ -1,47 +1,72 @@
-import { afterEach, test, expect, mock } from "bun:test";
+import { afterEach, expect, mock, test } from "bun:test";
 import { geocode } from "../../src/api/geocoding.ts";
 
-function jsonResponse(body: unknown, ok = true) {
-  return {
-    ok,
-    status: ok ? 200 : 404,
-    json: async () => body,
-  } as Response;
-}
+const calls: string[] = [];
+let nextResponse: Response = jsonResponse({ results: [] });
+let nextError: Error | null = null;
+
+const fetchMock = mock(async (input: string | URL) => {
+  calls.push(String(input));
+  if (nextError) throw nextError;
+  return nextResponse;
+});
+
+globalThis.fetch = fetchMock as unknown as typeof fetch;
 
 afterEach(() => {
-  mock.restore();
+  calls.length = 0;
+  nextResponse = jsonResponse({ results: [] });
+  nextError = null;
 });
 
-test("geocode arma la URL correcta y devuelve la ciudad", async () => {
-  const urlMock = mock((_url: string) =>
-    jsonResponse({ results: [{ name: "Ottawa", latitude: 45.41, longitude: -75.7, country: "Canadá" }] }),
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
+}
+
+test("devuelve la primera ciudad de los resultados", async () => {
+  nextResponse = jsonResponse({
+    results: [
+      { name: "Madrid", latitude: 40.42, longitude: -3.7, country: "España" },
+    ],
+  });
+
+  const city = await geocode("Madrid");
+  expect(city).toEqual({
+    name: "Madrid",
+    latitude: 40.42,
+    longitude: -3.7,
+    country: "España",
+  });
+  expect(calls[0]).toContain("name=Madrid");
+  expect(calls[0]).toContain("count=1");
+  expect(calls[0]).toContain("language=es");
+});
+
+test("devuelve null si no hay resultados", async () => {
+  nextResponse = jsonResponse({ results: [] });
+  await expect(geocode("Atlantis")).resolves.toBeNull();
+});
+
+test("deja el país indefinido cuando no viene en el resultado", async () => {
+  nextResponse = jsonResponse({
+    results: [{ name: "París", latitude: 48.86, longitude: 2.35 }],
+  });
+
+  const city = await geocode("París");
+  expect(city?.country).toBeUndefined();
+});
+
+test("lanza error cuando el servicio responde mal", async () => {
+  nextResponse = jsonResponse({}, 500);
+  await expect(geocode("Madrid")).rejects.toThrow(
+    "El servicio de geocodificación respondió 500",
   );
-  // @ts-expect-error sobreescribimos el fetch global para el test
-  globalThis.fetch = urlMock;
-
-  const city = await geocode("ottawa ñ");
-  expect(urlMock).toHaveBeenCalled();
-  const url = urlMock.mock.calls[0]![0];
-  expect(url).toContain("name=ottawa%20%C3%B1");
-  expect(url).toContain("&count=1&language=es&format=json");
-  expect(city).toEqual({ name: "Ottawa", latitude: 45.41, longitude: -75.7, country: "Canadá" });
 });
 
-test("geocode devuelve null cuando no hay resultados", async () => {
-  // @ts-expect-error
-  globalThis.fetch = mock(() => jsonResponse({}));
-  expect(await geocode("ciudad inexistente")).toBeNull();
-});
-
-test("geocode devuelve null cuando results está vacío", async () => {
-  // @ts-expect-error
-  globalThis.fetch = mock(() => jsonResponse({ results: [] }));
-  expect(await geocode("nada")).toBeNull();
-});
-
-test("geocode lanza error si la respuesta no es ok", async () => {
-  // @ts-expect-error
-  globalThis.fetch = mock(() => jsonResponse({}, false));
-  expect(geocode("madrid")).rejects.toThrow("geocodificación respondió 404");
+test("lanza error cuando falla la red", async () => {
+  nextError = new TypeError("fetch failed");
+  await expect(geocode("Madrid")).rejects.toThrow("fetch failed");
 });

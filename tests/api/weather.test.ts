@@ -1,59 +1,57 @@
-import { afterEach, test, expect, mock } from "bun:test";
+import { afterEach, expect, mock, test } from "bun:test";
 import { getWeather } from "../../src/api/weather.ts";
 import type { City } from "../../src/types/City.ts";
 
-const city: City = { name: "Madrid", latitude: 40.4, longitude: -3.7 };
+const calls: string[] = [];
+let nextResponse: Response = jsonResponse({ current: { temperature_2m: 20 } });
 
-function jsonResponse(body: unknown, ok = true) {
-  return {
-    ok,
-    status: ok ? 200 : 500,
-    json: async () => body,
-  } as Response;
-}
+const fetchMock = mock(async (input: string | URL) => {
+  calls.push(String(input));
+  return nextResponse;
+});
+
+globalThis.fetch = fetchMock as unknown as typeof fetch;
 
 afterEach(() => {
-  mock.restore();
+  calls.length = 0;
+  nextResponse = jsonResponse({ current: { temperature_2m: 20 } });
 });
 
-test("getWeather consulta sin temperatura_unit en celsius", async () => {
-  const urlMock = mock((_url: string) => jsonResponse({ current: { temperature_2m: 21.6 } }));
-  // @ts-expect-error sobreescribimos el fetch global para el test
-  globalThis.fetch = urlMock;
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
+}
 
-  const temp = await getWeather(city, "celsius");
-  const url = urlMock.mock.calls[0]![0];
-  expect(url).toContain("latitude=40.4");
-  expect(url).toContain("longitude=-3.7");
-  expect(url).not.toContain("temperature_unit");
-  expect(temp).toBe(22);
+const madrid: City = { name: "Madrid", latitude: 40.42, longitude: -3.7 };
+
+test("redondea la temperatura en celsius", async () => {
+  nextResponse = jsonResponse({ current: { temperature_2m: 20.4 } });
+
+  await expect(getWeather(madrid, "celsius")).resolves.toBe(20);
+  expect(calls[0]).toContain("latitude=40.42");
+  expect(calls[0]).toContain("longitude=-3.7");
+  expect(calls[0]).not.toContain("temperature_unit");
 });
 
-test("getWeather incluye temperature_unit=fahrenheit en fahrenheit", async () => {
-  const urlMock = mock((_url: string) => jsonResponse({ current: { temperature_2m: 70.8 } }));
-  // @ts-expect-error
-  globalThis.fetch = urlMock;
+test("agrega temperature_unit=fahrenheit cuando corresponde", async () => {
+  nextResponse = jsonResponse({ current: { temperature_2m: 71.6 } });
 
-  const temp = await getWeather(city, "fahrenheit");
-  const url = urlMock.mock.calls[0]![0];
-  expect(url).toContain("temperature_unit=fahrenheit");
-  expect(temp).toBe(71);
+  await expect(getWeather(madrid, "fahrenheit")).resolves.toBe(72);
+  expect(calls[0]).toContain("temperature_unit=fahrenheit");
 });
 
-test("getWeather redondea la temperatura", async () => {
-  // @ts-expect-error
-  globalThis.fetch = mock(() => jsonResponse({ current: { temperature_2m: 10.4 } }));
-  expect(await getWeather(city, "celsius")).toBe(10);
+test("lanza error cuando el servicio responde mal", async () => {
+  nextResponse = jsonResponse({}, 500);
+  await expect(getWeather(madrid, "celsius")).rejects.toThrow(
+    "El servicio de clima respondió 500",
+  );
 });
 
-test("getWeather lanza error si la respuesta no es ok", async () => {
-  // @ts-expect-error
-  globalThis.fetch = mock(() => jsonResponse({}, false));
-  expect(getWeather(city, "celsius")).rejects.toThrow("respondió 500");
-});
-
-test("getWeather lanza error si falta la temperatura", async () => {
-  // @ts-expect-error
-  globalThis.fetch = mock(() => jsonResponse({ current: {} }));
-  expect(getWeather(city, "celsius")).rejects.toThrow("no incluye la temperatura");
+test("lanza error cuando falta la temperatura", async () => {
+  nextResponse = jsonResponse({ current: {} });
+  await expect(getWeather(madrid, "celsius")).rejects.toThrow(
+    "La respuesta no incluye la temperatura",
+  );
 });

@@ -17,8 +17,8 @@ New features are added as an action under `src/actions/` and registered in `MENU
 
 - Run the app: `bun run src/index.ts`
 - Install deps: `bun install`
-- Run tests: `bun test` (no tests exist yet; no test runner configured beyond Bun's built-in)
-- No build/lint/typecheck scripts are defined in `package.json`. For typechecking use `bunx tsc --noEmit`.
+- Run tests: `bun test --parallel` (`--parallel` implies `--isolate`: each test file gets a fresh module registry, which keeps `mock.module` and module imports isolated between test files). Tests live under `tests/` mirroring the `src/` layout.
+- No build/lint/typecheck scripts are defined in `package.json` beyond testing. For typechecking use `bunx tsc --noEmit`.
 
 Use `bun` (never `npm`/`node`) — the project uses `bun.lock`.
 
