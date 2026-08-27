@@ -2,11 +2,11 @@
 
 ## Overview
 
-Single-package Bun + TypeScript app: a weather CLI (city lookup, default city, saved cities) that talks to the free OpenMeteo APIs and will be compiled to a binary. `index.ts` is currently just a "Hello via Bun!" stub — the menu/features described in `README.MD` are not implemented yet.
+Single-package Bun + TypeScript app: a weather CLI (city lookup, default city, saved cities) that talks to the free OpenMeteo APIs and compiles to a binary. Entrypoint and modules live under `src/`; the menu/UX described in `README.MD` is implemented there.
 
 ## Commands
 
-- Run the app: `bun run index.ts`
+- Run the app: `bun run src/index.ts`
 - Install deps: `bun install`
 - Run tests: `bun test` (no tests exist yet; no test runner configured beyond Bun's built-in)
 - No build/lint/typecheck scripts are defined in `package.json`. For typechecking use `bunx tsc --noEmit`.
@@ -16,7 +16,8 @@ Use `bun` (never `npm`/`node`) — the project uses `bun.lock`.
 ## Conventions
 
 - TypeScript style follows the default `bun init` `tsconfig.json`: strict mode, `verbatimModuleSyntax`, `allowImportingTsExtensions`, `module: Preserve`. Imports must use explicit `.ts` extensions, and `verbatimModuleSyntax` requires `import type` for type-only imports.
-- When creating the release binary, use `bun build --compile <entry> --outfile <name>` (produces a standalone executable; outputs matching `.gitignore`'s `out`/`dist` are ignored).
+- When creating the release binary, use `bun build --compile src/index.ts --outfile <name>` (produces a standalone executable; outputs matching `.gitignore`'s `out`/`dist` are ignored).
+- Persisted state (default city, saved cities, °C/°F unit) lives in `~/.weather-cli/state.json` (`os.homedir()`); no project-local storage.
 
 ## Gotchas
 
